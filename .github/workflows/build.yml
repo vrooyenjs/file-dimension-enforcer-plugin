@@ -38,16 +38,13 @@ jobs:
           java-version: "25"
 
       - name: Restore Maven dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-            !${{ env.NVD_DATA }}
-          key: maven-${{ github.job }}-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: |
-            maven-${{ github.job }}-
-            maven-
+          key: maven-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
       - name: Format, unit tests, coverage, Checkstyle, PMD and secrets
         run: >-
@@ -78,23 +75,21 @@ jobs:
           java-version: "25"
 
       - name: Restore Maven dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: maven
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-            !${{ env.NVD_DATA }}
-          key: maven-${{ github.job }}-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: |
-            maven-${{ github.job }}-
-            maven-
+          key: maven-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
-      # Each run saves the NVD data under a new key and restores the newest one.
+      # Each attempt saves the NVD data under a new key and restores the newest one.
       - name: Restore NVD data
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.NVD_DATA }}
-          key: nvd-${{ github.run_id }}
+          key: nvd-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: nvd-
 
       # Pull requests from forks get no secrets, so they skip the OWASP check.
@@ -113,7 +108,22 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.NVD_DATA }}
-          key: nvd-${{ github.run_id }}
+          key: nvd-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # The Maven data includes the NVD folder, which has a cache of its own.
+      - name: Leave the NVD data out of the Maven cache
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: rm -rf ~/.m2/repository/org/owasp/dependency-check-data
+
+      # One cache serves every job. Pull requests read it and save none of their own.
+      - name: Save Maven dependencies
+        if: ${{ github.ref == 'refs/heads/main' && steps.maven.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven.outputs.cache-primary-key }}
 
       - name: Upload reports
         if: ${{ !cancelled() }}
@@ -141,16 +151,13 @@ jobs:
           java-version: "21"
 
       - name: Restore Maven dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-            !${{ env.NVD_DATA }}
-          key: maven-${{ github.job }}-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: |
-            maven-${{ github.job }}-
-            maven-
+          key: maven-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
       # Old Maven scripts read M2_HOME, so it has to point at the same folder.
       - name: Get the oldest Maven
@@ -185,16 +192,13 @@ jobs:
           java-version: "25"
 
       - name: Restore Maven dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-            !${{ env.NVD_DATA }}
-          key: maven-${{ github.job }}-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
-          restore-keys: |
-            maven-${{ github.job }}-
-            maven-
+          key: maven-${{ hashFiles('pom.xml', 'src/it/**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
       - name: Check the build is reproducible
         run: |
