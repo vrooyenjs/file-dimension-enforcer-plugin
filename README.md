@@ -18,15 +18,14 @@ the build. A file exactly at a limit keeps to it.
 
 ## Use
 
-The plugin is not released yet. Install it into `~/.m2` with
-`./mvnw install`. It needs Java 21 and Maven 3.2.3, or newer. Add it to
-the `plugins` of your POM:
+The plugin needs Java 21 and Maven 3.2.3, or newer. Add it to the
+`plugins` of your POM:
 
 ```xml
 <plugin>
   <groupId>io.github.vrooyenjs</groupId>
   <artifactId>file-dimension-enforcer-maven-plugin</artifactId>
-  <version>1.0.0-SNAPSHOT</version>
+  <version>1.0.0</version>
   <!-- In a project with modules, the root checks the files of each module too. -->
   <inherited>false</inherited>
   <executions>
