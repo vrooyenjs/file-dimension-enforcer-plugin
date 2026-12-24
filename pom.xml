@@ -1,0 +1,964 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.github.vrooyenjs</groupId>
+  <artifactId>file-dimension-enforcer-maven-plugin</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>maven-plugin</packaging>
+
+  <name>file-dimension-enforcer-maven-plugin</name>
+  <description>A Maven plugin that checks the dimensions of each file: how wide it is and how many lines it has.</description>
+  <url>https://github.com/vrooyenjs/file-dimension-enforcer-plugin</url>
+
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/license/mit</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <id>vanrooyenjs</id>
+      <name>vanrooyenjs</name>
+      <url>https://github.com/vrooyenjs</url>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:https://github.com/vrooyenjs/file-dimension-enforcer-plugin.git</connection>
+    <developerConnection>scm:git:https://github.com/vrooyenjs/file-dimension-enforcer-plugin.git</developerConnection>
+    <url>https://github.com/vrooyenjs/file-dimension-enforcer-plugin</url>
+  </scm>
+
+  <properties>
+    <!-- The oldest Java that can run the plugin. The code uses nothing newer. -->
+    <java.version>21</java.version>
+    <maven.compiler.release>${java.version}</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <!-- Every file in the jar gets this time, so the same source builds the same bytes. -->
+    <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
+
+    <!-- The Maven API the plugin is built against. Provided by Maven at run time.
+         The oldest Maven that can run the plugin, since a newer API makes the plugin require
+         that Maven. Older ones cannot download from Maven Central, which needs HTTPS. -->
+    <maven-plugin-api.version>3.2.3</maven-plugin-api.version>
+    <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
+
+    <!-- Every plugin of the lifecycle is pinned, so requirePluginVersions passes. -->
+    <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
+    <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
+    <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+    <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
+    <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
+    <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
+    <maven-site-plugin.version>3.22.0</maven-site-plugin.version>
+    <maven-wrapper-plugin.version>3.3.4</maven-wrapper-plugin.version>
+    <maven-artifact-plugin.version>3.7.0</maven-artifact-plugin.version>
+
+    <junit-bom.version>6.1.3</junit-bom.version>
+    <assertj-core.version>3.27.7</assertj-core.version>
+    <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
+    <maven-failsafe-plugin.version>3.7.0</maven-failsafe-plugin.version>
+    <maven-surefire-junit5-tree-reporter.version>2.2.1</maven-surefire-junit5-tree-reporter.version>
+    <maven-invoker-plugin.version>3.10.1</maven-invoker-plugin.version>
+    <!-- Empty, so that Failsafe's argLine resolves when JaCoCo is skipped. -->
+    <failsafeArgLine />
+
+    <maven-enforcer-plugin.version>3.7.0</maven-enforcer-plugin.version>
+    <extra-enforcer-rules.version>1.14.0</extra-enforcer-rules.version>
+    <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
+    <spotless.google-java-format.version>2.0.0</spotless.google-java-format.version>
+    <spotless.google-java-format.style>AOSP</spotless.google-java-format.style>
+    <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
+    <checkstyle-version>14.5.0</checkstyle-version>
+    <pmd-plugin.version>3.28.0</pmd-plugin.version>
+    <pmd-core.version>7.30.0</pmd-core.version>
+    <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
+    <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+    <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
+    <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
+    <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
+    <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
+    <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
+    <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
+    <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
+    <!-- A new version needs new checksums in the gitleaks execution, from its release page. -->
+    <gitleaks.version>8.30.1</gitleaks.version>
+
+    <maven-checkstyle-plugin.failOnViolation>true</maven-checkstyle-plugin.failOnViolation>
+    <maven-pmd-plugin.failOnViolation>true</maven-pmd-plugin.failOnViolation>
+    <spotbugs-maven-plugin.threshold>medium</spotbugs-maven-plugin.threshold>
+    <spotbugs-maven-plugin.failOnError>true</spotbugs-maven-plugin.failOnError>
+    <!-- The NVD API key is read from this environment variable, never from the POM. -->
+    <dependency-check-maven.api-key-variable>NVD_API_KEY</dependency-check-maven.api-key-variable>
+    <!-- The Sonatype Guide token for OSS Index is read from this environment variable. -->
+    <dependency-check-maven.oss-index-token-variable>OSS_INDEX_TOKEN</dependency-check-maven.oss-index-token-variable>
+    <dependency-check-maven.failBuildOnCVSS>7</dependency-check-maven.failBuildOnCVSS>
+    <dependency-check-maven.autoUpdate>true</dependency-check-maven.autoUpdate>
+    <dependency-check-maven.failOnError>true</dependency-check-maven.failOnError>
+    <jacoco.covered-ratio>0.80</jacoco.covered-ratio>
+
+    <!-- Escape hatches. Flipping one is a decision, and shows in a diff. -->
+    <maven-enforcer-plugin.fail>true</maven-enforcer-plugin.fail>
+    <enforcer.skip>false</enforcer.skip>
+    <checkstyle.skip>false</checkstyle.skip>
+    <spotless.check.skip>false</spotless.check.skip>
+    <pmd.skip>false</pmd.skip>
+    <spotbugs.skip>false</spotbugs.skip>
+    <surefire.skip>false</surefire.skip>
+    <failsafe.skip>false</failsafe.skip>
+    <invoker.skip>false</invoker.skip>
+    <jacoco.skip>false</jacoco.skip>
+    <dependency-check.skip>false</dependency-check.skip>
+    <gitleaks.skip>false</gitleaks.skip>
+    <maven.javadoc.skip>false</maven.javadoc.skip>
+    <mdep.analyze.skip>false</mdep.analyze.skip>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit-bom.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>maven-plugin-api</artifactId>
+      <version>${maven-plugin-api.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.maven.plugin-tools</groupId>
+      <artifactId>maven-plugin-annotations</artifactId>
+      <version>${maven-plugin-tools.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-api</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter-engine</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <version>${assertj-core.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-clean-plugin</artifactId>
+          <version>${maven-clean-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>${maven-resources-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>${maven-compiler-plugin.version}</version>
+          <configuration>
+            <parameters>true</parameters>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-jar-plugin</artifactId>
+          <version>${maven-jar-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-install-plugin</artifactId>
+          <version>${maven-install-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-deploy-plugin</artifactId>
+          <version>${maven-deploy-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-site-plugin</artifactId>
+          <version>${maven-site-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-wrapper-plugin</artifactId>
+          <version>${maven-wrapper-plugin.version}</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-artifact-plugin</artifactId>
+          <version>${maven-artifact-plugin.version}</version>
+        </plugin>
+
+        <!-- Surefire runs the unit tests and Failsafe the integration tests, split by name. -->
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>${maven-surefire-plugin.version}</version>
+          <configuration>
+            <skip>${surefire.skip}</skip>
+            <runOrder>random</runOrder>
+            <includes>
+              <include>**/*Test.java</include>
+              <include>**/*Tests.java</include>
+            </includes>
+            <excludes>
+              <exclude>**/*IT.java</exclude>
+              <exclude>**/*IT$*.class</exclude>
+            </excludes>
+            <statelessTestsetInfoReporter implementation="org.apache.maven.plugin.surefire.extensions.junit5.JUnit5StatelessTestsetInfoTreeReporter" />
+          </configuration>
+          <dependencies>
+            <dependency>
+              <groupId>me.fabriciorby</groupId>
+              <artifactId>maven-surefire-junit5-tree-reporter</artifactId>
+              <version>${maven-surefire-junit5-tree-reporter.version}</version>
+            </dependency>
+          </dependencies>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-failsafe-plugin</artifactId>
+          <version>${maven-failsafe-plugin.version}</version>
+          <configuration>
+            <skip>${failsafe.skip}</skip>
+            <argLine>@{failsafeArgLine}</argLine>
+            <runOrder>random</runOrder>
+            <includes>
+              <include>**/*IT.java</include>
+            </includes>
+          </configuration>
+        </plugin>
+
+        <plugin>
+          <groupId>com.diffplug.spotless</groupId>
+          <artifactId>spotless-maven-plugin</artifactId>
+          <version>${spotless-maven-plugin.version}</version>
+          <configuration>
+            <skip>${spotless.check.skip}</skip>
+            <java>
+              <googleJavaFormat>
+                <version>${spotless.google-java-format.version}</version>
+                <style>${spotless.google-java-format.style}</style>
+              </googleJavaFormat>
+              <removeUnusedImports />
+              <trimTrailingWhitespace />
+              <endWithNewline />
+            </java>
+            <pom>
+              <sortPom>
+                <expandEmptyElements>false</expandEmptyElements>
+                <spaceBeforeCloseEmptyElement>true</spaceBeforeCloseEmptyElement>
+              </sortPom>
+            </pom>
+            <!-- Whitespace rules only: the Groovy formatter downloads from outside Maven Central.
+                 Of src/it, only the verify scripts: the samples there are test input, and
+                 their line numbers are part of what the scripts check. -->
+            <formats>
+              <format>
+                <includes>
+                  <include>README.md</include>
+                  <include>SECURITY.md</include>
+                  <include>.github/**/*.yml</include>
+                  <include>src/it/*/verify.groovy</include>
+                </includes>
+                <trimTrailingWhitespace />
+                <endWithNewline />
+              </format>
+            </formats>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-checkstyle-plugin</artifactId>
+          <version>${checkstyle-plugin.version}</version>
+          <configuration>
+            <skip>${checkstyle.skip}</skip>
+            <configLocation>${project.basedir}/.mvn/checkstyle/checkstyle.xml</configLocation>
+            <includeTestSourceDirectory>true</includeTestSourceDirectory>
+            <consoleOutput>true</consoleOutput>
+            <failOnViolation>${maven-checkstyle-plugin.failOnViolation}</failOnViolation>
+            <violationSeverity>warning</violationSeverity>
+            <excludes>**/target/**/*</excludes>
+          </configuration>
+          <dependencies>
+            <dependency>
+              <groupId>com.puppycrawl.tools</groupId>
+              <artifactId>checkstyle</artifactId>
+              <version>${checkstyle-version}</version>
+            </dependency>
+          </dependencies>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-pmd-plugin</artifactId>
+          <version>${pmd-plugin.version}</version>
+          <configuration>
+            <skip>${pmd.skip}</skip>
+            <failOnViolation>${maven-pmd-plugin.failOnViolation}</failOnViolation>
+            <includeTests>true</includeTests>
+            <excludeFromFailureFile>${project.basedir}/.mvn/pmd/exclude-from-failure.properties</excludeFromFailureFile>
+            <printFailingErrors>true</printFailingErrors>
+            <targetJdk>${java.version}</targetJdk>
+            <rulesets>
+              <ruleset>${project.basedir}/.mvn/pmd/ruleset.xml</ruleset>
+            </rulesets>
+            <excludeRoots>
+              <excludeRoot>target/generated-sources</excludeRoot>
+            </excludeRoots>
+          </configuration>
+          <dependencies>
+            <dependency>
+              <groupId>net.sourceforge.pmd</groupId>
+              <artifactId>pmd-core</artifactId>
+              <version>${pmd-core.version}</version>
+            </dependency>
+            <dependency>
+              <groupId>net.sourceforge.pmd</groupId>
+              <artifactId>pmd-java</artifactId>
+              <version>${pmd-core.version}</version>
+            </dependency>
+          </dependencies>
+        </plugin>
+        <plugin>
+          <groupId>com.github.spotbugs</groupId>
+          <artifactId>spotbugs-maven-plugin</artifactId>
+          <version>${spotbugs-maven-plugin.version}</version>
+          <configuration>
+            <skip>${spotbugs.skip}</skip>
+            <effort>Max</effort>
+            <threshold>${spotbugs-maven-plugin.threshold}</threshold>
+            <xmlOutput>true</xmlOutput>
+            <failOnError>${spotbugs-maven-plugin.failOnError}</failOnError>
+            <excludeFilterFile>${project.basedir}/.mvn/spotbugs/exclude.xml</excludeFilterFile>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.jacoco</groupId>
+          <artifactId>jacoco-maven-plugin</artifactId>
+          <version>${jacoco-maven-plugin.version}</version>
+          <configuration>
+            <skip>${jacoco.skip}</skip>
+            <rules>
+              <rule>
+                <element>BUNDLE</element>
+                <limits>
+                  <limit>
+                    <counter>LINE</counter>
+                    <value>COVEREDRATIO</value>
+                    <minimum>${jacoco.covered-ratio}</minimum>
+                  </limit>
+                  <limit>
+                    <counter>BRANCH</counter>
+                    <value>COVEREDRATIO</value>
+                    <minimum>${jacoco.covered-ratio}</minimum>
+                  </limit>
+                  <limit>
+                    <counter>METHOD</counter>
+                    <value>COVEREDRATIO</value>
+                    <minimum>${jacoco.covered-ratio}</minimum>
+                  </limit>
+                  <limit>
+                    <counter>CLASS</counter>
+                    <value>COVEREDRATIO</value>
+                    <minimum>${jacoco.covered-ratio}</minimum>
+                  </limit>
+                  <limit>
+                    <counter>COMPLEXITY</counter>
+                    <value>COVEREDRATIO</value>
+                    <minimum>${jacoco.covered-ratio}</minimum>
+                  </limit>
+                </limits>
+              </rule>
+            </rules>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-javadoc-plugin</artifactId>
+          <version>${maven-javadoc-plugin.version}</version>
+          <configuration>
+            <skip>${maven.javadoc.skip}</skip>
+            <doclint>all</doclint>
+            <show>private</show>
+            <failOnWarnings>true</failOnWarnings>
+            <quiet>true</quiet>
+            <notimestamp>true</notimestamp>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-dependency-plugin</artifactId>
+          <version>${maven-dependency-plugin.version}</version>
+          <configuration>
+            <skip>${mdep.analyze.skip}</skip>
+            <failOnWarning>true</failOnWarning>
+            <outputXML>false</outputXML>
+            <!-- Surefire runs the tests on the engine; no test code names a class in it. -->
+            <ignoredUnusedDeclaredDependencies>
+              <ignoredUnusedDeclaredDependency>org.junit.jupiter:junit-jupiter-engine</ignoredUnusedDeclaredDependency>
+            </ignoredUnusedDeclaredDependencies>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.owasp</groupId>
+          <artifactId>dependency-check-maven</artifactId>
+          <version>${dependency-check-maven.version}</version>
+          <configuration>
+            <skip>${dependency-check.skip}</skip>
+            <nvdApiKeyEnvironmentVariable>${dependency-check-maven.api-key-variable}</nvdApiKeyEnvironmentVariable>
+            <!-- Guide ignores the user name and checks only the token. -->
+            <ossIndexUsername>dependency-check</ossIndexUsername>
+            <ossIndexPassword>${env.OSS_INDEX_TOKEN}</ossIndexPassword>
+            <autoUpdate>${dependency-check-maven.autoUpdate}</autoUpdate>
+            <failBuildOnCVSS>${dependency-check-maven.failBuildOnCVSS}</failBuildOnCVSS>
+            <skipProvidedScope>true</skipProvidedScope>
+            <skipRuntimeScope>false</skipRuntimeScope>
+            <failOnError>${dependency-check-maven.failOnError}</failOnError>
+            <connectionTimeout>5000</connectionTimeout>
+            <readTimeout>10000</readTimeout>
+            <assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
+            <formats>
+              <format>XML</format>
+              <format>HTML</format>
+            </formats>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-enforcer-plugin</artifactId>
+          <version>${maven-enforcer-plugin.version}</version>
+          <configuration>
+            <skip>${enforcer.skip}</skip>
+            <fail>${maven-enforcer-plugin.fail}</fail>
+          </configuration>
+          <dependencies>
+            <dependency>
+              <groupId>org.codehaus.mojo</groupId>
+              <artifactId>extra-enforcer-rules</artifactId>
+              <version>${extra-enforcer-rules.version}</version>
+            </dependency>
+          </dependencies>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-plugin-plugin</artifactId>
+        <version>${maven-plugin-tools.version}</version>
+        <configuration>
+          <goalPrefix>file-dimension-enforcer</goalPrefix>
+        </configuration>
+      </plugin>
+
+      <!-- Fails the build on a plugin version that is known to build different bytes each time. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-artifact-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>check-buildplan</id>
+            <goals>
+              <goal>check-buildplan</goal>
+            </goals>
+            <phase>validate</phase>
+            <configuration>
+              <failOnNonReproducible>true</failOnNonReproducible>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Runs the check goal on the sample projects in src/it, each with its verify.groovy. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-invoker-plugin</artifactId>
+        <version>${maven-invoker-plugin.version}</version>
+        <configuration>
+          <skipInvocation>${invoker.skip}</skipInvocation>
+          <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+          <!-- Copies each .gitignore too, which keeps build.log out of the check. -->
+          <cloneAllFiles>true</cloneAllFiles>
+          <localRepositoryPath>${project.build.directory}/local-repo</localRepositoryPath>
+          <settingsFile>src/it/settings.xml</settingsFile>
+          <goals>
+            <goal>validate</goal>
+          </goals>
+          <postBuildHookScript>verify</postBuildHookScript>
+          <streamLogsOnFailures>true</streamLogsOnFailures>
+        </configuration>
+        <executions>
+          <execution>
+            <id>integration-test</id>
+            <goals>
+              <goal>install</goal>
+              <goal>run</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- The quality gates. None is behind a profile: each runs on every build. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>default</id>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>spotless-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>validate</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>checkstyle-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-pmd-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>pmd-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>spotbugs-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>jacoco-prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>jacoco-prepare-agent-integration</id>
+            <goals>
+              <goal>prepare-agent-integration</goal>
+            </goals>
+            <phase>pre-integration-test</phase>
+            <configuration>
+              <destFile>${project.build.directory}/jacoco-it.exec</destFile>
+              <propertyName>failsafeArgLine</propertyName>
+            </configuration>
+          </execution>
+          <execution>
+            <id>jacoco-merge</id>
+            <goals>
+              <goal>merge</goal>
+            </goals>
+            <phase>post-integration-test</phase>
+            <configuration>
+              <fileSets>
+                <fileSet>
+                  <directory>${project.build.directory}</directory>
+                  <includes>
+                    <include>jacoco.exec</include>
+                    <include>jacoco-it.exec</include>
+                  </includes>
+                </fileSet>
+              </fileSets>
+              <destFile>${project.build.directory}/jacoco-merged.exec</destFile>
+            </configuration>
+          </execution>
+          <execution>
+            <id>jacoco-report</id>
+            <goals>
+              <goal>report</goal>
+            </goals>
+            <phase>post-integration-test</phase>
+            <configuration>
+              <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
+            </configuration>
+          </execution>
+          <execution>
+            <id>jacoco-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>javadoc-check</id>
+            <goals>
+              <goal>javadoc-no-fork</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Each class the code uses comes from a declared dependency, and each declared
+           dependency is used. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>analyze-dependencies</id>
+            <goals>
+              <goal>analyze-only</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.owasp</groupId>
+        <artifactId>dependency-check-maven</artifactId>
+        <executions>
+          <execution>
+            <id>dependency-check</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>verify</phase>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Fails the build if a commit, or a change not committed yet, holds a secret. It
+           downloads gitleaks for this machine into the local repository, and checks its
+           SHA-256 on every build. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>${maven-antrun-plugin.version}</version>
+        <executions>
+          <execution>
+            <id>gitleaks</id>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <phase>verify</phase>
+            <configuration>
+              <skip>${gitleaks.skip}</skip>
+              <target>
+                <macrodef name="platform">
+                  <attribute name="family" />
+                  <attribute name="arch" />
+                  <attribute name="archive" />
+                  <attribute name="sha256" />
+                  <sequential>
+                    <condition property="gitleaks.archive" value="gitleaks_${gitleaks.version}_@{archive}">
+                      <os arch="@{arch}" family="@{family}" />
+                    </condition>
+                    <condition property="gitleaks.sha256" value="@{sha256}">
+                      <os arch="@{arch}" family="@{family}" />
+                    </condition>
+                  </sequential>
+                </macrodef>
+                <!-- The first match counts. A Mac is also in the unix family, so it comes first. -->
+                <platform arch="amd64" archive="windows_x64.zip" family="windows" sha256="d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e" />
+                <platform arch="aarch64" archive="windows_arm64.zip" family="windows" sha256="b95f5e4f5c425cedca7ee203d9afd29597e692c4924a12ed42f970537c72cc0f" />
+                <platform arch="x86_64" archive="darwin_x64.tar.gz" family="mac" sha256="dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709" />
+                <platform arch="aarch64" archive="darwin_arm64.tar.gz" family="mac" sha256="b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5" />
+                <platform arch="amd64" archive="linux_x64.tar.gz" family="unix" sha256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb" />
+                <platform arch="aarch64" archive="linux_arm64.tar.gz" family="unix" sha256="e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080" />
+                <fail message="No gitleaks download is set for ${os.name} on ${os.arch}. Add it to the POM, or pass -Dgitleaks.skip to build without the check." unless="gitleaks.archive" />
+
+                <property location="${settings.localRepository}/com/github/gitleaks/${gitleaks.version}" name="gitleaks.cache" />
+                <property location="${project.build.directory}/gitleaks" name="gitleaks.home" />
+                <mkdir dir="${gitleaks.cache}" />
+                <mkdir dir="${gitleaks.home}" />
+                <get dest="${gitleaks.cache}" retries="3" skipexisting="true" src="https://github.com/gitleaks/gitleaks/releases/download/v${gitleaks.version}/${gitleaks.archive}" />
+                <checksum algorithm="SHA-256" file="${gitleaks.cache}/${gitleaks.archive}" property="${gitleaks.sha256}" verifyProperty="gitleaks.verified" />
+                <condition property="gitleaks.corrupt">
+                  <isfalse value="${gitleaks.verified}" />
+                </condition>
+                <delete xmlns:if="ant:if" file="${gitleaks.cache}/${gitleaks.archive}" if:set="gitleaks.corrupt"></delete>
+                <fail if="gitleaks.corrupt" message="The SHA-256 of ${gitleaks.archive} is not the one in the POM, so it was deleted and not run." />
+
+                <condition property="gitleaks.zip">
+                  <os family="windows" />
+                </condition>
+                <unzip xmlns:if="ant:if" dest="${gitleaks.home}" if:set="gitleaks.zip" src="${gitleaks.cache}/${gitleaks.archive}"></unzip>
+                <untar xmlns:unless="ant:unless" compression="gzip" dest="${gitleaks.home}" unless:set="gitleaks.zip" src="${gitleaks.cache}/${gitleaks.archive}"></untar>
+                <chmod file="${gitleaks.home}/gitleaks" perm="u+x" />
+
+                <macrodef name="scan">
+                  <attribute name="what" />
+                  <attribute name="options" />
+                  <sequential>
+                    <echo level="info" message="Scanning @{what} for secrets." />
+                    <!-- gitleaks stops at any warning from git, yet exits with 0. So git does not
+                         warn about line ends here, and an error in the log fails the build. -->
+                    <exec dir="${project.basedir}" executable="${gitleaks.home}/gitleaks" resultproperty="gitleaks.result.@{what}">
+                      <env key="GIT_CONFIG_COUNT" value="1" />
+                      <env key="GIT_CONFIG_KEY_0" value="core.safecrlf" />
+                      <env key="GIT_CONFIG_VALUE_0" value="false" />
+                      <arg line="git --redact --verbose --no-banner --no-color @{options}" />
+                      <redirector alwayslog="true" errorproperty="gitleaks.log.@{what}" />
+                    </exec>
+                    <fail message="gitleaks found a secret in @{what}, or could not run. See its output above.">
+                      <condition>
+                        <or>
+                          <not>
+                            <equals arg1="${gitleaks.result.@{what}}" arg2="0" />
+                          </not>
+                          <contains string="${gitleaks.log.@{what}}" substring=" ERR " />
+                        </or>
+                      </condition>
+                    </fail>
+                  </sequential>
+                </macrodef>
+                <scan options="" what="commits" />
+                <scan options="--staged" what="staged changes" />
+                <scan options="--pre-commit" what="unstaged changes" />
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <!-- The OWASP check cannot query the NVD or OSS Index without their keys, so a
+               build without them stops here, before the tests, rather than at the end. -->
+          <execution>
+            <id>require-dependency-check-keys</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <phase>validate</phase>
+            <configuration>
+              <skip>${dependency-check.skip}</skip>
+              <rules>
+                <requireEnvironmentVariable>
+                  <variableName>${dependency-check-maven.api-key-variable}</variableName>
+                  <message>The OWASP dependency check needs an NVD API key. Set the ${dependency-check-maven.api-key-variable} environment variable to your key (free from https://nvd.nist.gov/developers/request-an-api-key), or pass -Ddependency-check.skip to build without the check.</message>
+                </requireEnvironmentVariable>
+                <requireEnvironmentVariable>
+                  <variableName>${dependency-check-maven.oss-index-token-variable}</variableName>
+                  <message>The OWASP dependency check needs a Sonatype Guide token for OSS Index. Set the ${dependency-check-maven.oss-index-token-variable} environment variable to your token (free from https://guide.sonatype.com/register, under Settings, Personal Access Tokens), or pass -Ddependency-check.skip to build without the check.</message>
+                </requireEnvironmentVariable>
+              </rules>
+            </configuration>
+          </execution>
+          <execution>
+            <id>enforce-build-baseline</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <phase>validate</phase>
+            <configuration>
+              <rules>
+                <requireMavenVersion>
+                  <version>[3.9,)</version>
+                  <message>Maven 3.9 or newer is required.</message>
+                </requireMavenVersion>
+                <requireJavaVersion>
+                  <version>[${java.version},)</version>
+                  <message>Java ${java.version} or newer is required; the project targets Java ${java.version}.</message>
+                </requireJavaVersion>
+                <banDynamicVersions>
+                  <allowSnapshots>true</allowSnapshots>
+                  <message>Version ranges, LATEST and RELEASE are banned. Pin an exact version.</message>
+                </banDynamicVersions>
+                <requirePluginVersions>
+                  <banLatest>true</banLatest>
+                  <banRelease>true</banRelease>
+                  <banSnapshots>true</banSnapshots>
+                  <message>Every plugin must have an explicit, non-dynamic version.</message>
+                </requirePluginVersions>
+                <requireReleaseDeps>
+                  <onlyWhenRelease>true</onlyWhenRelease>
+                  <message>A release build must not depend on SNAPSHOT artifacts.</message>
+                </requireReleaseDeps>
+                <dependencyConvergence />
+                <requireUpperBoundDeps />
+                <banDuplicatePomDependencyVersions />
+                <requireSameVersions />
+                <banCircularDependencies />
+                <enforceBytecodeVersion>
+                  <maxJdkVersion>${java.version}</maxJdkVersion>
+                  <message>A dependency is compiled for a newer JDK than this project targets.</message>
+                </enforceBytecodeVersion>
+                <requireNoRepositories>
+                  <banRepositories>true</banRepositories>
+                  <banPluginRepositories>true</banPluginRepositories>
+                  <allowSnapshotRepositories>false</allowSnapshotRepositories>
+                  <allowSnapshotPluginRepositories>false</allowSnapshotPluginRepositories>
+                  <message>Declare repositories in settings.xml, never in a POM.</message>
+                </requireNoRepositories>
+                <requireProperty>
+                  <property>project.name</property>
+                  <message>The project must declare a name.</message>
+                </requireProperty>
+                <requireProperty>
+                  <property>project.description</property>
+                  <message>The project must declare a description explaining its role.</message>
+                </requireProperty>
+                <bannedDependencies>
+                  <searchTransitive>true</searchTransitive>
+                  <excludes>
+                    <exclude>junit:junit</exclude>
+                    <exclude>junit:junit-dep</exclude>
+                    <exclude>org.junit.vintage:junit-vintage-engine</exclude>
+                    <exclude>org.testng:testng</exclude>
+                    <exclude>org.mockito:mockito-all</exclude>
+                    <exclude>org.powermock:*</exclude>
+                  </excludes>
+                  <message>Banned: JUnit 3/4 and vintage, TestNG, mockito-all and PowerMock. This project is JUnit 5 + AssertJ only.</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- Builds, signs and uploads what Maven Central asks for: mvn deploy -Prelease. The
+         gates are not here, so a release runs all of them too. -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>${maven-source-plugin.version}</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-javadoc</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+                <configuration>
+                  <!-- Users need the public API only. -->
+                  <show>protected</show>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- Reads the key from MAVEN_GPG_KEY and its passphrase from MAVEN_GPG_PASSPHRASE. -->
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>${maven-gpg-plugin.version}</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <phase>verify</phase>
+                <configuration>
+                  <signer>bc</signer>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- Uploads and validates. A person then publishes it at central.sonatype.com, since
+               a published version can never change. -->
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>${central-publishing-maven-plugin.version}</version>
+            <extensions>true</extensions>
+            <configuration>
+              <!-- Its token is in .mvn/settings.xml, from the environment. -->
+              <publishingServerId>central-portal</publishingServerId>
+              <autoPublish>false</autoPublish>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

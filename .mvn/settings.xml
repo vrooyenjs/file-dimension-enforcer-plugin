@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Repository configuration for this project only.
+
+  The project has no parent POM, and every dependency it declares is
+  published to Maven Central. So it resolves from Central alone, and a build
+  on a clean machine needs no private repository or credentials.
+
+  Maven is pointed at this file by the settings flag in .mvn/maven.config, so a
+  plain "mvn ..." from the project root picks it up with no flag to remember.
+  Note that flag REPLACES ~/.m2/settings.xml rather than merging with it,
+  which is deliberate: any private repositories and their credentials there
+  are left out of this build. Nothing in this file is a secret.
+
+  The local repository is left at its default (~/.m2/repository), so the
+  cache is shared with every other build on this machine. An artifact cached
+  from another repository carries that repository's id in its
+  _remote.repositories marker. Maven does not trust it against a repository
+  list that does not name that id, so it fetches the artifact again from
+  Central. That is the intended behaviour and not a fault.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+  <profiles>
+    <profile>
+      <id>public-only</id>
+
+      <!-- Central is declared explicitly rather than left to the super POM, so
+           that this file states the whole repository list on its own and a
+           reader does not have to know what is being inherited. Snapshots are
+           off: nothing here depends on one, and the enforcer's
+           requireReleaseDeps rule would fail the build if anything did. -->
+      <repositories>
+        <repository>
+          <id>central</id>
+          <name>Maven Central</name>
+          <url>https://repo.maven.apache.org/maven2</url>
+          <releases>
+            <enabled>true</enabled>
+          </releases>
+          <snapshots>
+            <enabled>false</enabled>
+          </snapshots>
+        </repository>
+      </repositories>
+
+      <pluginRepositories>
+        <pluginRepository>
+          <id>central</id>
+          <name>Maven Central</name>
+          <url>https://repo.maven.apache.org/maven2</url>
+          <releases>
+            <enabled>true</enabled>
+          </releases>
+          <snapshots>
+            <enabled>false</enabled>
+          </snapshots>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+
+  <activeProfiles>
+    <activeProfile>public-only</activeProfile>
+  </activeProfiles>
+
+  <!-- The Maven Central user token that a release uploads with. Only -Prelease uses it. -->
+  <servers>
+    <server>
+      <id>central-portal</id>
+      <username>${env.CENTRAL_TOKEN_USERNAME}</username>
+      <password>${env.CENTRAL_TOKEN_PASSWORD}</password>
+    </server>
+  </servers>
+</settings>
