@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -137,5 +138,72 @@ class CheckMojoTest {
                 .hasMessage(
                         "The file dimension check cannot run: "
                                 + "The variance must be 0 or more, but is -1.");
+    }
+
+    /**
+     * Makes the limits of a file type.
+     *
+     * @param type the type
+     * @param x the width, or null
+     * @param y the count of lines, or null
+     * @return the limits
+     */
+    private static FileTypeLimits limits(String type, Integer x, Integer y) {
+        FileTypeLimits limits = new FileTypeLimits();
+        limits.type = type;
+        limits.x = x;
+        limits.y = y;
+        return limits;
+    }
+
+    @Test
+    void withoutFailOnViolationAHardBreakIsAWarning() throws Exception {
+        write(A_JAVA, "a".repeat(133));
+        mojo.failOnViolation = false;
+
+        mojo.execute();
+
+        assertThat(log.lines)
+                .containsExactly(
+                        "WARN src/A.java:1 is 133 characters wide; the hard limit is 132.",
+                        "INFO Checked files: 1. Soft breaks: 0. Hard breaks: 1.");
+    }
+
+    @Test
+    void aFileTypeHasItsOwnLimitsOverThoseOfTheGoal() throws Exception {
+        write("a.md", "a".repeat(131) + "\n".repeat(11));
+        write("b.SQL", "a".repeat(500) + "\n".repeat(401));
+        mojo.fileTypes = List.of(limits("txt, .MD", null, 10), limits("sql", 0, null));
+
+        mojo.execute();
+
+        assertThat(log.lines)
+                .containsExactly(
+                        "WARN a.md:1 is 131 characters wide; the soft limit is 120.",
+                        "WARN a.md has 11 lines; the soft limit is 10.",
+                        "WARN b.SQL has 401 lines; the soft limit is 400.",
+                        "INFO Checked files: 2. Soft breaks: 3. Hard breaks: 0.");
+    }
+
+    @Test
+    void aFileTypeWithNoTypeStopsTheCheck() {
+        for (String type : Arrays.asList(null, " , ")) {
+            mojo.fileTypes = List.of(limits(type, 1, 1));
+
+            assertThatThrownBy(mojo::execute)
+                    .isInstanceOf(MojoExecutionException.class)
+                    .hasMessageEndingWith("Each <fileType> needs a <type>, such as md.");
+        }
+    }
+
+    @Test
+    void anExcludedFileIsNotChecked() throws Exception {
+        write(A_JAVA, "a".repeat(500));
+        mojo.excludes = Arrays.asList(null, "src/");
+
+        mojo.execute();
+
+        assertThat(log.lines)
+                .containsExactly("INFO Checked files: 0. Soft breaks: 0. Hard breaks: 0.");
     }
 }

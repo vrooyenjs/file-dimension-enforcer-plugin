@@ -39,17 +39,20 @@ public final class GitIgnore {
     private record Rule(Pattern pattern, boolean negated, boolean foldersOnly) {}
 
     /**
-     * The rules of the {@code .gitignore} file in a folder; none if it has no such file, or if the
-     * file is a link.
+     * The rules of the {@code .gitignore} file in a folder, then more rules. The file adds none if
+     * it does not exist or is a link.
      *
      * @param root the folder
+     * @param more the lines of the other rules
      * @return the rules
      * @throws IOException if the file cannot be read
      */
-    public static GitIgnore of(Path root) throws IOException {
+    public static GitIgnore of(Path root, List<String> more) throws IOException {
         Path file = root.resolve(".gitignore");
         boolean read = Files.exists(file) && !Files.isSymbolicLink(file);
-        return parse(read ? Files.readAllLines(file) : List.of());
+        List<String> lines = new ArrayList<>(read ? Files.readAllLines(file) : List.of());
+        lines.addAll(more);
+        return parse(lines);
     }
 
     /**

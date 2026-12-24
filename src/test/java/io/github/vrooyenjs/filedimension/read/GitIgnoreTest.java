@@ -71,13 +71,13 @@ class GitIgnoreTest {
         Files.writeString(root.resolve("game/b.log"), "");
         Files.writeString(root.resolve("game/pom.xml"), "");
 
-        assertThat(GitIgnore.of(root).files(root))
+        assertThat(GitIgnore.of(root, List.of()).files(root))
                 .containsExactly(root.resolve(".gitignore"), root.resolve("game/pom.xml"));
     }
 
     @Test
     void aFolderWithNoFileHasNoRules() throws IOException {
-        assertThat(GitIgnore.of(root).ignores("target", true)).isFalse();
+        assertThat(GitIgnore.of(root, List.of()).ignores("target", true)).isFalse();
     }
 
     @ParameterizedTest
@@ -149,7 +149,7 @@ class GitIgnoreTest {
         link(root.resolve("A.java"), outside.resolve("secret.txt"));
         link(root.resolve("folder"), outside);
 
-        assertThat(GitIgnore.of(root).files(root)).containsExactly(root.resolve(POM));
+        assertThat(GitIgnore.of(root, List.of()).files(root)).containsExactly(root.resolve(POM));
     }
 
     @Test
@@ -158,7 +158,8 @@ class GitIgnoreTest {
         Path project = root.resolve("project");
         link(project, outside);
 
-        assertThat(GitIgnore.of(project).files(project)).containsExactly(project.resolve(POM));
+        assertThat(GitIgnore.of(project, List.of()).files(project))
+                .containsExactly(project.resolve(POM));
     }
 
     @Test
@@ -179,6 +180,6 @@ class GitIgnoreTest {
                         .start();
         assertThat(process.waitFor()).isZero();
 
-        assertThat(GitIgnore.of(root).files(root)).containsExactly(root.resolve(POM));
+        assertThat(GitIgnore.of(root, List.of()).files(root)).containsExactly(root.resolve(POM));
     }
 }
