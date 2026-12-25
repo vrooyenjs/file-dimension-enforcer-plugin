@@ -13,9 +13,12 @@ import java.util.regex.Pattern;
 /**
  * The rules of the root {@code .gitignore} file, so that the check reads the same files as git. It
  * reads comments, {@code !}, a trailing or leading {@code /}, {@code *}, {@code ?}, {@code **},
- * classes such as {@code [a-c]} and backslash escapes; the {@code .git} folder is always skipped.
+ * classes such as {@code [a-c]} and backslash escapes; {@code .git} is always skipped.
  */
 public final class GitIgnore {
+
+    /** The spaces at the end of a line. */
+    private static final Pattern END_SPACE = Pattern.compile(" +$");
 
     /** The rules, in the order of the file: the last rule that matches a path decides. */
     private final List<Rule> rules;
@@ -50,7 +53,10 @@ public final class GitIgnore {
     public static GitIgnore of(Path root, List<String> more) throws IOException {
         Path file = root.resolve(".gitignore");
         boolean read = Files.exists(file) && !Files.isSymbolicLink(file);
-        List<String> lines = new ArrayList<>(read ? Files.readAllLines(file) : List.of());
+        List<String> lines = new ArrayList<>();
+        if (read) {
+            FileSize.textOf(Files.readAllBytes(file)).lines().forEach(lines::add);
+        }
         lines.addAll(more);
         return parse(lines);
     }
@@ -81,13 +87,13 @@ public final class GitIgnore {
     }
 
     /**
-     * A line without the space at its end. A space after a backslash stays.
+     * A line without the spaces at its end. A space after a backslash stays, and so does a tab.
      *
      * @param raw the line
      * @return the rule on it
      */
     private static String withoutEndSpace(String raw) {
-        String line = raw.stripTrailing();
+        String line = END_SPACE.matcher(raw).replaceFirst("");
         int slashes = line.length();
         while (slashes > 0 && line.charAt(slashes - 1) == Glob.BACKSLASH) {
             slashes--;
@@ -114,6 +120,18 @@ public final class GitIgnore {
     }
 
     /**
+     * Whether the check skips a path: git ignores it, or it is git's own. In a worktree or a
+     * submodule, {@code .git} is a file.
+     *
+     * @param path the path from the root, with {@code /}
+     * @param folder true if the path is a folder
+     * @return true to skip it
+     */
+    private boolean skips(String path, boolean folder) {
+        return path.equals(".git") || path.endsWith("/.git") || ignores(path, folder);
+    }
+
+    /**
      * The files under a root that git does not ignore. An ignored folder is not entered, and a link
      * is not followed, so that no file outside the root is read. The root itself may be a link.
      *
@@ -132,8 +150,7 @@ public final class GitIgnore {
                             Path folder, BasicFileAttributes attributes) throws IOException {
                         String path = pathOf(real, folder);
                         boolean skipped =
-                                folder.endsWith(".git")
-                                        || !path.isEmpty() && ignores(path, true)
+                                !path.isEmpty() && skips(path, true)
                                         || !folder.toRealPath().startsWith(real);
                         return skipped ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
                     }
@@ -141,10 +158,20 @@ public final class GitIgnore {
                     @Override
                     public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
                         String path = pathOf(real, file);
-                        if (!attributes.isSymbolicLink() && !ignores(path, false)) {
+                        if (!attributes.isSymbolicLink() && !skips(path, false)) {
                             files.add(root.resolve(path));
                         }
                         return FileVisitResult.CONTINUE;
+                    }
+
+                    @Override
+                    public FileVisitResult visitFileFailed(Path file, IOException e)
+                            throws IOException {
+                        // A folder that cannot be opened comes here before its rules are read.
+                        if (skips(pathOf(real, file), true)) {
+                            return FileVisitResult.CONTINUE;
+                        }
+                        throw e;
                     }
                 });
         files.sort(null);
