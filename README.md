@@ -1,5 +1,8 @@
 # file-dimension-enforcer-maven-plugin
 
+[![Build](https://github.com/vrooyenjs/file-dimension-enforcer-plugin/actions/workflows/build.yml/badge.svg)](https://github.com/vrooyenjs/file-dimension-enforcer-plugin/actions/workflows/build.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.vrooyenjs/file-dimension-enforcer-maven-plugin)](https://central.sonatype.com/artifact/io.github.vrooyenjs/file-dimension-enforcer-maven-plugin)
+
 A Maven plugin that keeps files small. Its `check` goal runs in
 `validate`, and measures two dimensions of each file:
 
@@ -18,8 +21,10 @@ the build. A file exactly at a limit keeps to it.
 
 ## Use
 
-The plugin needs Java 21 and Maven 3.2.3, or newer. Add it to the
-`plugins` of your POM:
+The plugin is on
+[Maven Central](https://central.sonatype.com/artifact/io.github.vrooyenjs/file-dimension-enforcer-maven-plugin).
+It needs Java 21 and Maven 3.2.3, or newer. Add it to the `plugins` of
+your POM:
 
 ```xml
 <plugin>
