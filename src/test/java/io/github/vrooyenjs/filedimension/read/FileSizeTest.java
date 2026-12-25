@@ -43,8 +43,10 @@ class FileSizeTest {
     }
 
     @Test
-    void aByteOrderMarkAtTheStartIsNotCounted() {
-        assertThat(FileSize.of("\uFEFFabc").width()).isEqualTo(3);
+    void aByteOrderMarkAtTheStartIsNotCounted() throws IOException {
+        Path file = Files.writeString(root.resolve("a.txt"), "\uFEFFabc");
+
+        assertThat(FileSize.read(file)).contains(new FileSize(3, 1, 1));
     }
 
     @Test

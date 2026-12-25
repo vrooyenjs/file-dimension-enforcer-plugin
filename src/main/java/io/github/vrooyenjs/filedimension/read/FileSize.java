@@ -48,14 +48,17 @@ public record FileSize(int width, int widestLine, int lines) {
     }
 
     /**
-     * Decodes text, as UTF-8 if it is valid UTF-8 and else as ISO-8859-1, which reads any bytes.
+     * Decodes text, as UTF-8 if it is valid UTF-8 and else as ISO-8859-1, which reads any bytes. A
+     * byte order mark at its start is left out.
      *
      * @param bytes the bytes
      * @return the text
      */
-    private static String textOf(byte[] bytes) {
+    static String textOf(byte[] bytes) {
         try {
-            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+            String text =
+                    StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+            return text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text;
         } catch (CharacterCodingException e) {
             return new String(bytes, StandardCharsets.ISO_8859_1);
         }
@@ -68,11 +71,10 @@ public record FileSize(int width, int widestLine, int lines) {
      * @return its size
      */
     static FileSize of(String text) {
-        String content = text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text;
         int width = 0;
         int widestLine = 0;
         int lines = 0;
-        for (String line : (Iterable<String>) content.lines()::iterator) {
+        for (String line : (Iterable<String>) text.lines()::iterator) {
             lines++;
             int columns = widthOf(line);
             if (columns > width || lines == 1) {
