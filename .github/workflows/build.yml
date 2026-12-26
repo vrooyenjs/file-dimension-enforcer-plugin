@@ -166,7 +166,7 @@ jobs:
         run: |
           version=$(sed -n 's:.*<maven-plugin-api.version>\(.*\)</.*:\1:p' pom.xml)
           url="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$version/apache-maven-$version-bin.tar.gz"
-          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/maven.tar.gz" "$url"
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --output "$RUNNER_TEMP/maven.tar.gz" "$url"
           echo "$MAVEN_SHA256  $RUNNER_TEMP/maven.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
           echo "M2_HOME=$RUNNER_TEMP/apache-maven-$version" >> "$GITHUB_ENV"
